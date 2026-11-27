@@ -1,0 +1,48 @@
+name: Monster-Alarm
+
+on:
+  schedule:
+    # Täglich um 06:17 UTC (= 07:17 Winterzeit / 08:17 Sommerzeit)
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      test_notify:
+        description: "Nur eine Test-Push-Nachricht senden"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: monster-alarm
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/monster-alarm
+
+      # Merkt sich, welche Angebote schon gemeldet wurden (kein Spam bei jedem Lauf)
+      - uses: actions/cache/restore@v4
+        with:
+          path: tools/monster-alarm/state.json
+          key: monster-alarm-state-${{ github.run_id }}
+          restore-keys: monster-alarm-state-
+
+      - name: Angebote prüfen
+        run: python3 tools/monster-alarm/monster_alarm.py ${{ inputs.test_notify && '--test-notify' || '' }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          PLZ: ${{ vars.PLZ }}
+          MATCH_MODE: ${{ vars.MATCH_MODE }}
+          MAX_PRICE: ${{ vars.MAX_PRICE }}
+
+      - uses: actions/cache/save@v4
+        if: success() && hashFiles('tools/monster-alarm/state.json') != ''
+        with:
+          path: tools/monster-alarm/state.json
+          key: monster-alarm-state-${{ github.run_id }}

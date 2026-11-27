@@ -8,3 +8,7 @@ render-masters
 render-candidates
 ai-render.config.json
 lora-datasets
+
+# Monster-Alarm
+tools/monster-alarm/state.json
+__pycache__
